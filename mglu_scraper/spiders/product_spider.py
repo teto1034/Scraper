@@ -18,6 +18,7 @@ class ProductSpider(scrapy.Spider):
                         'p[data-testid="product-card-price-final"] span[aria-hidden="true"] ::text'
                     ).getall()
                 ) or None,
+                # Still need to filter by data-ads-type
                 "url": response.urljoin(product.css('a[data-testid="product-card-link"]::attr(href)').get() or ""),
             }
 
