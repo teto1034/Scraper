@@ -2,7 +2,7 @@ import scrapy
 
 
 class ProductSpider(scrapy.Spider):
-    name = "products"
+    name = "amzn_products"
     start_urls = [
         "https://www.amazon.com.br/s?k=notebook",
     ]

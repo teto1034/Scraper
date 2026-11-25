@@ -6,11 +6,11 @@ load_dotenv()
 
 SCRAPEOPS_API_KEY = os.getenv("SCRAPEOPS_API_KEY")
 
-BOT_NAME = 'amazon_scraper'
+BOT_NAME = 'amzn_scraper'
 
 
-SPIDER_MODULES = ['amazon_scraper.spiders']
-NEWSPIDER_MODULE = 'amazon_scraper.spiders'
+SPIDER_MODULES = ['spiders']
+NEWSPIDER_MODULE = 'spiders'
 
 ROBOTSTXT_OBEY = False
 
