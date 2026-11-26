@@ -6,8 +6,24 @@
 
 # useful for handling different item types with a single interface
 from itemadapter import ItemAdapter
+import re
+from scrapy.exceptions import DropItem
 
 
-class TutorialPipeline:
+class FixPricePipeline:
     def process_item(self, item):
-        return item
+        adapter = ItemAdapter(item)
+        raw_price = adapter.get("price")
+        match = self.extract_price(raw_price)
+    
+        if match:
+            adapter["price"] = match.group(0)
+            return item
+        raise DropItem(f"Invalid or missing price for {adapter.get("title")}")
+
+    @staticmethod
+    def extract_price(price):
+        if price:
+            match = re.search(r"[d.,]+", price)
+            return match
+        return

@@ -7,7 +7,8 @@ from dataclasses import dataclass
 
 
 @dataclass
-class TutorialItem:
-    # define the fields for your item here like:
-    # name: str | None = None
-    pass
+class Item:
+    Asin: str
+    Title: str
+    Price: str
+    url: str
