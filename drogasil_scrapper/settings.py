@@ -39,3 +39,16 @@ DOWNLOADER_MIDDLEWARES = {
 
 # Max Concurrency On ScrapeOps Proxy Free Plan is 1 thread
 CONCURRENT_REQUESTS = 1 
+
+ITEM_PIPELINES = {
+    "pipelines.FixPricePipeline": 100,
+}
+
+FEEDS = {
+    "products_4.json": {
+        "format": "json",
+        "encoding": "utf8",
+        "overwrite": True,
+        "indent": 2,
+    },
+}
