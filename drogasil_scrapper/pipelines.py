@@ -24,6 +24,6 @@ class FixPricePipeline:
     @staticmethod
     def extract_price(price):
         if price:
-            match = re.search(r"[d.,]+", price)
+            match = re.search(r"\d[\d.,]+", price)
             return match
         return

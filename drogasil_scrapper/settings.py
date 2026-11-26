@@ -16,7 +16,7 @@ ROBOTSTXT_OBEY = False
 
 DOWNLOAD_DELAY = 1
 
-SCRAPEOPS_PROXY_ENABLED = True
+SCRAPEOPS_PROXY_ENABLED = False
 # Magalu blocks plain proxy requests (500 from ScrapeOps); these settings return a 200
 SCRAPEOPS_PROXY_SETTINGS = {'country': 'br', 'render_js': True, 'bypass': 'generic_level_3'}
 
