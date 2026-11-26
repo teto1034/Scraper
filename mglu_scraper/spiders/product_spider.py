@@ -23,6 +23,6 @@ class ProductSpider(scrapy.Spider):
             }
 
         # Follow pagination
-        # next_page = response.css("a.s-pagination-next::attr(href)").get()
-        # if next_page:
-        #     yield response.follow(next_page, callback=self.parse)
+        next_page = response.css('a[data-testid="pagination-circle-next"]::attr(href)').get()
+        if next_page:
+            yield response.follow(next_page, callback=self.parse)
