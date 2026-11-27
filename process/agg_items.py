@@ -12,12 +12,6 @@ from scipy.sparse.csgraph import connected_components
 # Change directory for the Python process
 os.chdir(Path(__file__).parent)
 
-MARKETPLACES = {"aliexpress", "amazon", "boticario", "drogasil", "mglu"}
-NECESSARY_COLUMNS = ["title", "price", "source", "url"]
-
-dirs = [Path.cwd().parent / (m + "_scraper") / "products.json" for m in MARKETPLACES]
-jsons = [pd.read_json(d) for d in dirs]
-
 def clean_text(text: str) -> str:
     '''Light text preprocessing: removes special characters'''
     text = text.lower().strip()
@@ -27,12 +21,12 @@ def clean_text(text: str) -> str:
     text = re.sub(r"[^a-zA-Z0-9\s]", "", text)
     return re.sub(r'\s+', ' ', text)
 
-def normalize_dfs(dfs: list[pd.DataFrame]) -> list[pd.DataFrame]:
+def normalize_dfs(dfs: list[pd.DataFrame], necessary) -> list[pd.DataFrame]:
     '''Drops unnecessary columns in the json df list
     and normailzes the products' titles'''
     for i in range(len(dfs)):
         columns = dfs[i].columns
-        columns = list(set(columns) - set(NECESSARY_COLUMNS))
+        columns = list(set(columns) - set(necessary))
         # Drops all unnecessary columns
         if columns:
             dfs[i] = dfs[i].drop(columns=columns)
@@ -40,8 +34,8 @@ def normalize_dfs(dfs: list[pd.DataFrame]) -> list[pd.DataFrame]:
     return dfs
 
 
-def train_model(dfs: list[pd.DataFrame]) -> pd.DataFrame:
-    products = normalize_dfs(jsons)
+def train_model(dfs: list[pd.DataFrame], necessary) -> pd.DataFrame:
+    products = normalize_dfs(dfs, necessary=necessary)
     master_df = pd.concat(products, ignore_index=True)
 
     # Generate embeddings for all products at once
@@ -50,7 +44,7 @@ def train_model(dfs: list[pd.DataFrame]) -> pd.DataFrame:
     sim_matrix = util.cos_sim(embeddings, embeddings).cpu().numpy()
 
     # Build an adjacency matrix of valid cross-store matches
-    threshold = 0.82
+    threshold = 0.85
     adjacency_matrix = sim_matrix >= threshold
 
     # 6. Cluster matches using Connected Components
@@ -67,4 +61,17 @@ def train_model(dfs: list[pd.DataFrame]) -> pd.DataFrame:
     .sort_values('product_group_id').reset_index()
     return final_matches
 
-print(train_model(jsons))
+def agg_items():
+    MARKETPLACES = {"aliexpress", "amazon", "boticario", "drogasil", "mglu"}
+    NECESSARY_COLUMNS = ["title", "price", "source", "url"]
+
+    dirs = [Path.cwd().parent / (m + "_scraper") / "products.json" for m in MARKETPLACES]
+    jsons = [pd.read_json(d) for d in dirs]
+
+    return train_model(jsons, NECESSARY_COLUMNS)
+
+def main():
+    print(agg_items())
+
+if __name__ == "__main__":
+    main()
