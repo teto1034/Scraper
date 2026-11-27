@@ -39,3 +39,7 @@ logs/
 # Environment variables
 .env
 .env.local 
+
+# Excel files
+*.csv
+*.xlsx

@@ -6,7 +6,10 @@ import re
 from pathlib import Path
 import os
 from sentence_transformers import SentenceTransformer, util
-from scipy.sparse.csgraph import connected_components
+from sklearn.cluster import AgglomerativeClustering
+
+# Spec / model tokens (e.g. 8gb, 500ml, i5, a15, sm-g991) that must agree for two items to match
+SPEC_PATTERN = re.compile(r'\b\d+(?:gb|tb|ml|g|kg|mg|w|hz|pol|in|inch|oz)\b|\b[a-z]*\d+[a-z\d]*\b')
 
 
 # Change directory for the Python process
@@ -17,8 +20,8 @@ def clean_text(text: str) -> str:
     text = text.lower().strip()
     # Normalize common units (ex: "500 ml" = "500ml")
     text = re.sub(r'(\d+)\s+(ml|g|kg|oz|gb|tb|inch|in)\b', r'\1\2', text)
-    # Remove special characters
-    text = re.sub(r"[^a-zA-Z0-9\s]", "", text)
+    # Remove special characters (keeps accented letters, e.g. Portuguese)
+    text = re.sub(r"[^\w\s]", "", text)
     return re.sub(r'\s+', ' ', text)
 
 def normalize_dfs(dfs: list[pd.DataFrame], necessary) -> list[pd.DataFrame]:
@@ -30,7 +33,7 @@ def normalize_dfs(dfs: list[pd.DataFrame], necessary) -> list[pd.DataFrame]:
         # Drops all unnecessary columns
         if columns:
             dfs[i] = dfs[i].drop(columns=columns)
-            dfs[i]['title'].apply(clean_text)
+        dfs[i]['title'] = dfs[i]['title'].astype(str).apply(clean_text)
     return dfs
 
 
@@ -38,19 +41,35 @@ def train_model(dfs: list[pd.DataFrame], necessary) -> pd.DataFrame:
     products = normalize_dfs(dfs, necessary=necessary)
     master_df = pd.concat(products, ignore_index=True)
 
-    # Generate embeddings for all products at once
-    model = SentenceTransformer('all-MiniLM-L6-v2')
-    embeddings = model.encode(master_df["title"].tolist(), convert_to_tensor=True)
+    # Generate embeddings for all products at once (multilingual: titles are mostly Portuguese)
+    model = SentenceTransformer('paraphrase-multilingual-MiniLM-L12-v2')
+    embeddings = model.encode(
+        master_df["title"].tolist(), convert_to_tensor=True, normalize_embeddings=True
+    )
     sim_matrix = util.cos_sim(embeddings, embeddings).cpu().numpy()
 
-    # Build an adjacency matrix of valid cross-store matches
-    threshold = 0.85
-    adjacency_matrix = sim_matrix >= threshold
+    # Items with different spec/model tokens can't be the same product
+    specs = master_df["title"].apply(lambda t: " ".join(sorted(set(SPEC_PATTERN.findall(t)))))
+    specs = specs.to_numpy()
+    has_specs = specs != ""
+    spec_conflict = (specs[:, None] != specs[None, :]) & has_specs[:, None] & has_specs[None, :]
+    sim_matrix[spec_conflict] = 0
 
-    # 6. Cluster matches using Connected Components
-    n_components, labels = connected_components(
-        csgraph=adjacency_matrix, directed=False
-    )
+    # Only match items across different stores
+    sources = master_df["source"].to_numpy()
+    same_store = sources[:, None] == sources[None, :]
+    np.fill_diagonal(same_store, False)
+    sim_matrix[same_store] = 0
+
+    # Complete linkage: every pair in a group must be >= threshold (no chaining)
+    threshold = 0.85
+    distance = np.clip(1 - sim_matrix, 0, None)
+    labels = AgglomerativeClustering(
+        n_clusters=None,
+        metric="precomputed",
+        linkage="complete",
+        distance_threshold=1 - threshold,
+    ).fit_predict(distance)
     master_df['product_group_id'] = labels
 
     # Filter to show only products found in at least 2 different stores

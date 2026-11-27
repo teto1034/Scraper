@@ -1,5 +1,5 @@
 import pandas as pd
-import numpy as np
+import openpyxl
 from agg_items import agg_items
 
 def normalize_price(df: pd.DataFrame) -> None:
@@ -21,15 +21,15 @@ def greatest_discount(df: pd.DataFrame) -> pd.DataFrame:
     '''Adds columns with each products' discount and
     finds discounts larger than 50%'''
     df["discount"] = (df["median"] - df["price"]) / df["median"]
-    largest_discounts = df.loc[df["discount"] > 0.5, :]
-    return largest_discounts
+    largest_discounts = df.loc[df["discount"] > 0.2, :]
+    return largest_discounts.reset_index()
 
 def find_discounts() -> pd.DataFrame:
     df = agg_items()
     normalize_price(df)
     add_median(df)
     discounted = greatest_discount(df)
-    print(discounted)
+    discounted.to_excel("discounts.xlsx", sheet_name="Greatest Discounts", index=False)
 
 def main():
     find_discounts()
