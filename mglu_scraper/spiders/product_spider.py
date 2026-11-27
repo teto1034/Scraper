@@ -20,6 +20,7 @@ class ProductSpider(scrapy.Spider):
                 ) or None,
                 # Still need to filter by data-ads-type
                 "url": response.urljoin(product.css('a[data-testid="product-card-link"]::attr(href)').get() or ""),
+                "source": "mglu",
             }
 
         # Follow pagination

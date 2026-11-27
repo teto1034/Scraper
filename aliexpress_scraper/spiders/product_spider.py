@@ -8,7 +8,7 @@ ALIEXPRESS_COOKIE = os.getenv("ALIEXPRESS_COOKIE")
 class ProductSpider(scrapy.Spider):
     name = "aliexpress_products"
     api_url = "https://pt.aliexpress.com/fn/search-pc/index"
-    search_text = "notebook"
+    search_text = "laptop"
     max_pages = 10  # safety cap
     # Send our raw Cookie header as-is (Scrapy's cookie jar would otherwise rewrite it)
     custom_settings = {"COOKIES_ENABLED": False}
@@ -80,6 +80,7 @@ class ProductSpider(scrapy.Spider):
                 "image": item.get("image", {}).get("imgUrl"),
                 "url": f"https://pt.aliexpress.com/item/{product_id}.html" if product_id else None,
                 "page": page,
+                "source": "aliexpress",
             }
 
         # Pagination: stop when a page returns nothing or we hit the cap

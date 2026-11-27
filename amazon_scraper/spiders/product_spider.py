@@ -2,7 +2,7 @@ import scrapy
 
 
 class ProductSpider(scrapy.Spider):
-    name = "amzn_products"
+    name = "amazon_products"
     start_urls = [
         "https://www.amazon.com.br/s?k=notebook",
     ]
@@ -15,6 +15,7 @@ class ProductSpider(scrapy.Spider):
                 "title": " ".join(product.css("h2 ::text").getall()).strip(),
                 "price": product.css("span.a-price span.a-offscreen::text").get(),
                 "url": response.urljoin(product.css("a.a-link-normal::attr(href)").get() or ""),
+                "source": "amazon",
             }
 
         # Follow pagination

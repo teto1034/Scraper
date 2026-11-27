@@ -52,6 +52,7 @@ class ProductSpider(scrapy.Spider):
                 "title": product.get("productName", "").strip(),
                 "price": self.extract_price(product),
                 "url": response.urljoin(product.get("link", "")),
+                "source": "drogasil",
             }
 
         # Equivalent of clicking "Carregar mais"

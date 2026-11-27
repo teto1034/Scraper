@@ -44,7 +44,7 @@ ITEM_PIPELINES = {
 }
 
 FEEDS = {
-    "products_3.json": {
+    "products.json": {
         "format": "json",
         "encoding": "utf8",
         "overwrite": True,

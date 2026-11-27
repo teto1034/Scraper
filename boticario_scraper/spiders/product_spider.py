@@ -22,6 +22,7 @@ class ProductSpider(scrapy.Spider):
                 "price": (product.css('span.price-value::text').get() or "").strip() or None,
                 # Still need to filter by data-ads-type
                 "url": response.urljoin(product.css('a.showcase-card-link-overlay::attr(href)').get() or ""),
+                "source": "boticario",
             }
 
         # Follow pagination
