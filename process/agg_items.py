@@ -85,7 +85,14 @@ def agg_items():
     NECESSARY_COLUMNS = ["title", "price", "source", "url"]
 
     dirs = [Path.cwd().parent / (m + "_scraper") / "products.json" for m in MARKETPLACES]
-    jsons = [pd.read_json(d) for d in dirs]
+    jsons = []
+    for d in dirs:
+        df = pd.read_json(d)
+        missing = set(NECESSARY_COLUMNS) - set(df.columns)
+        if df.empty or missing:
+            print(f"Skipping {d.parent.name}: {'empty' if df.empty else f'missing {missing}'}")
+            continue
+        jsons.append(df)
 
     return train_model(jsons, NECESSARY_COLUMNS)
 
