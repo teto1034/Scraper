@@ -1,0 +1,29 @@
+# What each store scrapes and how often runner.py starts it.
+#   interval_hours: time between runs (the runner adds +/-15% jitter)
+#   max_pages:      page cap per query, keeps each run short
+#   queries:        search terms (category URLs to come)
+stores:
+  drogasil:
+    enabled: true
+    project: drogasil_scraper
+    spider: drogasil_products
+    interval_hours: 3
+    max_pages: 10
+    queries:
+      - protetor solar
+      - vitamina c
+
+  amazon:
+    enabled: true
+    project: amazon_scraper
+    spider: amazon_products
+    interval_hours: 4
+    max_pages: 5
+    queries:
+      - notebook
+
+  # Not converted yet (still on ScrapeOps), so disabled for now
+  mglu:       {enabled: false, project: mglu_scraper,       spider: mglu_products,       interval_hours: 4}
+  boticario:  {enabled: false, project: boticario_scraper,  spider: boticario_products,  interval_hours: 6}
+  aliexpress: {enabled: false, project: aliexpress_scraper, spider: aliexpress_products, interval_hours: 6}
+  shopee:     {enabled: false, project: shopee_scrapper,    spider: shopee_products,     interval_hours: 6}

@@ -43,3 +43,6 @@ logs/
 # Excel files
 *.csv
 *.xlsx
+
+# db files
+*.db

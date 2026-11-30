@@ -21,7 +21,9 @@ everything over Telegram.
 ```
 
 1. **Scrape:** one Scrapy project per marketplace collects title, price and URL
-   for every product in a search or category.
+   for every product in the searches listed in `categories.yaml`. `runner.py`
+   starts each store on its own schedule, 24/7, and every item is saved to
+   `data/prices.db` with its price history.
 2. **Clean:** item pipelines strip currency symbols and stray characters (e.g.
    `\u000b`) from prices and drop items without a valid price.
 3. **Match products** (`process/agg_items.py`): titles from every store are
@@ -39,13 +41,21 @@ everything over Telegram.
 
 | Store | Folder | Spider name | Method | Notes |
 |---|---|---|---|---|
-| Amazon Brasil | `amazon_scraper/` | `amazon_products` | HTML via ScrapeOps proxy | Search for `notebook`, follows pagination |
-| Magazine Luiza | `mglu_scraper/` | `mglu_products` | HTML via ScrapeOps proxy | Search for `notebook`, follows pagination; sponsored items not yet filtered |
-| O Boticário | `boticario_scraper/` | `boticario_products` | HTML via ScrapeOps proxy | Sunscreen category; pagination disabled; sponsored items not yet filtered |
-| Drogaria São Paulo | `drogasil_scraper/` | `drogasil_products` | VTEX Intelligent Search JSON API (no proxy) | Any search term (`-a query=...`), up to 50 pages × 48 items |
-| AliExpress | `aliexpress_scraper/` | `aliexpress_products` | Internal search JSON API with a browser cookie | Search for `laptop`, up to 10 pages; needs `ALIEXPRESS_COOKIE` |
+| Store | Folder | Spider name | Method | Status |
+|---|---|---|---|---|
+| Drogaria São Paulo | `drogasil_scraper/` | `drogasil_products` | VTEX Intelligent Search JSON API | ✅ On the shared setup, runs in `runner.py` |
+| Amazon Brasil | `amazon_scraper/` | `amazon_products` | HTML, Chrome TLS impersonation, no proxy | ✅ On the shared setup, runs in `runner.py` |
+| Magazine Luiza | `mglu_scraper/` | `mglu_products` | HTML via ScrapeOps proxy (JS render) | ⏳ Not converted yet, disabled |
+| O Boticário | `boticario_scraper/` | `boticario_products` | HTML via ScrapeOps proxy | ⏳ Not converted yet, disabled; pagination off |
+| AliExpress | `aliexpress_scraper/` | `aliexpress_products` | Internal search JSON API with a browser cookie | ⏳ Not converted yet, disabled; needs `ALIEXPRESS_COOKIE` |
+| Shopee | `shopee_scrapper/` | `shopee_products` | Playwright | ❌ Broken (parse code copied from Magalu), disabled |
 
-Every spider writes to `products.json` in its own folder, with items shaped
+"Shared setup" means the spider uses `common/` (see
+[Scraping without paid proxies](#scraping-without-paid-proxies)) and reads its
+queries from `categories.yaml`.
+
+Every spider writes to `products.json` in its own folder (still read by
+`process/`), and converted spiders also write to `data/prices.db`. Items look
 like:
 
 ```json
@@ -56,7 +66,8 @@ like:
 }
 ```
 
-(`asin`, `sku` and `brand` are included where the store provides them.)
+(`asin`, `sku`, `brand` and `category` are included where available;
+`category` is the query from `categories.yaml` that found the item.)
 
 ## Setup
 
@@ -80,25 +91,97 @@ TELEGRAM_BOT_TOKEN=
 TELEGRAM_CHAT_ID=
 ```
 
-The HTML scrapers route requests through the [ScrapeOps](https://scrapeops.io)
-proxy (JS rendering and anti-bot bypass). The free plan allows 1 concurrent
-request, which is why `CONCURRENT_REQUESTS = 1`.
+`SCRAPEOPS_API_KEY` is only needed by the scrapers that haven't been converted
+yet (Magazine Luiza, Boticário). Converted scrapers don't use a paid proxy.
 
 The AliExpress scraper calls the site's internal search API and needs the
 `Cookie` header from a logged-in browser session. When the cookie expires,
 AliExpress answers with an anti-bot block (`FAIL_SYS_USER_VALIDATE`); copy a
 fresh cookie into `.env`.
 
-## Running a scraper
+## Running 24/7
+
+```bash
+python runner.py --once   # run every enabled store once, then exit (good first test)
+python runner.py          # loop forever
+```
+
+`runner.py` reads `categories.yaml`, starts each enabled store when it's due
+(`interval_hours`, ±15% random jitter), waits 30–90 s between stores, and
+re-runs `process/find_discounts.py` after each round. Each crawl is a separate
+`scrapy crawl` process with a 3-hour timeout, so one failing spider doesn't
+stop the loop. Stores paused after a block are skipped until the pause ends.
+
+Edits to `categories.yaml` apply on the next check, with no restart:
+
+```yaml
+stores:
+  amazon:
+    enabled: true
+    project: amazon_scraper
+    spider: amazon_products
+    interval_hours: 4      # time between runs
+    max_pages: 5           # page cap per query
+    queries:
+      - notebook
+      - monitor
+```
+
+Logs: `logs/runner.log` for the loop, `logs/<store>.log` for each crawl.
+State: `data/runner_state.json` (when each store is next due) and
+`data/blocks.json` (paused stores).
+
+To start the runner at logon on Windows:
+
+```powershell
+schtasks /create /tn "DealHunter" /sc onlogon /rl limited /tr "pythonw \"C:\path\to\project\runner.py\""
+```
+
+## Running a single scraper
 
 Each marketplace is its own Scrapy project, so run it from inside its folder:
 
 ```bash
-cd drogasil_scraper
-scrapy crawl drogasil_products
+cd amazon_scraper
+scrapy crawl amazon_products                                  # queries from categories.yaml
+scrapy crawl amazon_products -a query="monitor" -a max_pages=2
+```
 
-# Drogaria São Paulo also takes a search term and a page limit
-scrapy crawl drogasil_products -a query="vitamina c" -a max_pages=5
+Converted spiders take `-a query=...` and `-a max_pages=...` to override
+`categories.yaml`. Running a spider by hand ignores pauses in
+`data/blocks.json`, so be careful with Amazon after a block.
+
+## Scraping without paid proxies
+
+Converted spiders import `common/settings_base.py` and run from your own IP.
+They stay under the radar by being slow and looking like a real browser:
+
+- **Pace:** 1 request at a time, `DOWNLOAD_DELAY` of 8 s by default (15 s for
+  Amazon, 5 s for Drogasil) with ±50% jitter, plus AutoThrottle.
+- **Fingerprint:** [scrapy-impersonate](https://github.com/jxlil/scrapy-impersonate)
+  (curl_cffi) sends Chrome's TLS/HTTP2 fingerprint and headers. Scrapy's own
+  `UserAgentMiddleware` is disabled, because its `Scrapy/2.x` User-Agent got
+  Amazon to answer 503.
+- **Block detection** (`common/middlewares.py`): a 403/429/503 response or a
+  CAPTCHA/challenge page (Amazon, AliExpress, Cloudflare, DataDome, Imperva)
+  stops the spider at once and pauses that store for 30 min, then 2 h, 6 h,
+  24 h on repeated blocks. A run that finishes cleanly resets the pauses.
+
+All requests come from one IP, so a hard block also affects normal browsing of
+that site from the same network.
+
+## Price database
+
+`common/pipelines.py` writes every item to `data/prices.db` (SQLite):
+
+| Table | Contents |
+|---|---|
+| `products` | One row per `(store, product_key)` (ASIN, SKU or URL): title, URL, category, first/last seen, last price |
+| `prices` | Price history; a row is added only when a product is new or its price changed |
+
+```sql
+-- price history of one product
+SELECT price, seen_at FROM prices WHERE store = 'amazon' AND product_key = 'B0XXXXXXX' ORDER BY seen_at;
 ```
 
 Output is set in each project's `FEEDS` setting and the file is **overwritten**
@@ -159,6 +242,16 @@ The first run downloads the sentence-transformer model
 
 ```
 .
+├── runner.py                # 24/7 scheduler for all stores
+├── categories.yaml          # queries, page caps and intervals per store
+├── common/                  # shared by converted spiders
+│   ├── settings_base.py     # pace, Chrome impersonation, pipelines
+│   ├── middlewares.py       # ImpersonateMiddleware, BlockDetectionMiddleware
+│   ├── blocks.py            # per-store pause/backoff state
+│   ├── pipelines.py         # SQLitePipeline (price history)
+│   └── categories.py        # categories.yaml loader
+├── data/                    # prices.db, blocks.json, runner_state.json (git-ignored)
+├── logs/                    # runner and per-store logs (git-ignored)
 ├── aliexpress_scraper/      # AliExpress
 ├── amazon_scraper/          # Amazon Brasil
 ├── boticario_scraper/       # O Boticário
@@ -167,10 +260,11 @@ The first run downloads the sentence-transformer model
 │   │   └── product_spider.py
 │   ├── pipelines.py         # FixPricePipeline: cleans prices, drops invalid items
 │   ├── items.py
-│   ├── settings.py          # proxy, pipelines, FEEDS output
+│   ├── settings.py          # imports common.settings_base, store overrides
 │   ├── scrapy.cfg
 │   └── products.json        # scraper output (git-ignored)
 ├── mglu_scraper/            # Magazine Luiza
+├── shopee_scrapper/         # Shopee (broken)
 ├── process/
 │   ├── agg_items.py         # matches the same product across stores
 │   ├── find_discounts.py    # group medians and discount detection
@@ -189,8 +283,14 @@ The first run downloads the sentence-transformer model
   queries or categories are needed for full coverage.
 - **Sponsored listings:** Magazine Luiza and Boticário results still include
   ads.
-- **Fixed queries:** most scrapers use hard-coded search terms or category
-  URLs.
+- **Stale data in discount detection:** `process/` still reads every store's
+  `products.json`, including stores that aren't running, so old prices get
+  mixed in. It should read `data/prices.db` instead.
+- **Hard-coded queries:** the unconverted scrapers (Magazine Luiza, Boticário,
+  AliExpress, Shopee) still have hard-coded search terms or category URLs.
+- **Single IP:** converted scrapers run from your own connection with no
+  rotation; heavy use can get it blocked or shown CAPTCHAs.
+- **Search only:** `categories.yaml` takes search terms, not category URLs.
 - **Small groups:** a product found in only 2–3 stores has a shaky median, and
   a matching mistake can show up as a fake "deal". See the planned external
   price check in the [Roadmap](#roadmap).
@@ -206,14 +306,21 @@ The first run downloads the sentence-transformer model
 - [x] Price cleaning / invalid-item pipelines
 - [x] Cross-store product matching
 - [x] Deal detection against the group median
+- [x] Single runner for all scrapers (`runner.py`)
+- [x] Scheduling (run scrapers periodically, 24/7)
+- [x] Price history storage (SQLite, `data/prices.db`)
+- [x] Scraping without paid proxies: Chrome impersonation, throttling, block
+      detection and backoff (Drogaria São Paulo, Amazon)
+- [x] Queries configured in `categories.yaml` (Drogaria São Paulo, Amazon)
+- [ ] Discount detection reads `data/prices.db` instead of `products.json`
+- [ ] Use price history to detect fake "discounts"
+- [ ] Convert Magazine Luiza, Boticário and AliExpress to the shared setup
+- [ ] Fix or replace the Shopee scraper
+- [ ] Category URLs in `categories.yaml`, not only search terms
 - [ ] Check flagged deals against Mercado Livre prices before reporting them
-- [ ] Get all product types (categories), not only one search per store
 - [ ] Capture retail/list price alongside selling price
-- [ ] Single runner for all scrapers
-- [ ] Price history storage (e.g. SQLite) to detect fake "discounts"
-- [ ] Telegram bot notifications
+- [ ] Telegram bot notifications (deals, and blocked or failing stores)
 - [ ] Automatic purchasing with safety limits
-- [ ] Scheduling (run scrapers periodically)
 
 ## Automatic purchasing: safety notes
 
