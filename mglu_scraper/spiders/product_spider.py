@@ -1,11 +1,25 @@
 import scrapy
-
+from common.categories import load_store
+from urllib.parse import urlencode
 
 class ProductSpider(scrapy.Spider):
     name = "mglu_products"
-    start_urls = [
-        "https://www.magazineluiza.com.br/busca/notebook/",
-    ]
+    store = "mglu"
+    base_url = "https://www.magazineluiza.com.br"
+
+    def __init__(self, query=None, max_pages=None, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        cfg = load_store(self.store)
+        self.queries = [query] if query else cfg.get("queries", ["notebook"])
+        self.max_pages = int(max_pages or cfg.get("max_pages") or 5)
+
+    def search_url(self, query, page):
+        return f"{self.base_url}/busca/{query}/?{urlencode({"page": page})}"
+
+    async def start(self):
+        for q in self.queries:
+            yield scrapy.Request(self.search_url(q, 1), callback=self.parse,
+                                 cb_kwargs={"query": q, "page": 1})
 
     def parse(self, response):
         # Each search result card carries this attribute in the raw HTML
@@ -18,7 +32,6 @@ class ProductSpider(scrapy.Spider):
                         'p[data-testid="product-card-price-final"] span[aria-hidden="true"] ::text'
                     ).getall()
                 ) or None,
-                # Still need to filter by data-ads-type
                 "url": response.urljoin(product.css('a[data-testid="product-card-link"]::attr(href)').get() or ""),
                 "source": "mglu",
             }

@@ -7,9 +7,6 @@ class ProductSpider(scrapy.Spider):
     name = "boticario_products"
     store = "boticario"
     base_url = "https://www.boticario.com.br"
-    start_urls = [
-        "https://www.boticario.com.br/corpo-e-banho/protetor-solar-e-bronzeamento/",
-    ]
 
     def __init__(self, query=None, max_pages=None, *args, **kwargs):
         super().__init__(*args, **kwargs)

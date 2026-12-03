@@ -31,7 +31,15 @@ stores:
     queries:
       - notebook
 
+  mglu:
+    enabled: true
+    project: mglu_scraper
+    spider: mglu_products
+    interval_hours: 4
+    max_pages: 5
+    queries:
+      -notebook
+  
   # Not converted yet (still on ScrapeOps), so disabled for now
-  mglu:       {enabled: false, project: mglu_scraper,       spider: mglu_products,       interval_hours: 4}
   boticario:  {enabled: false, project: boticario_scraper,  spider: boticario_products,  interval_hours: 6}
   shopee:     {enabled: false, project: shopee_scrapper,    spider: shopee_products,     interval_hours: 6}
