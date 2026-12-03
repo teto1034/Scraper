@@ -2,7 +2,6 @@ import scrapy
 from common.categories import load_store
 from urllib.parse import urlencode
 
-
 class ProductSpider(scrapy.Spider):
     name = "boticario_products"
     store = "boticario"
@@ -11,18 +10,18 @@ class ProductSpider(scrapy.Spider):
     def __init__(self, query=None, max_pages=None, *args, **kwargs):
         super().__init__(*args, **kwargs)
         cfg = load_store(self.store)
-        self.queries = [query] if query else cfg.get("queries", ["protetor solar"])
+        self.queries = [query] if query else cfg.get("queries", ["protetor solar", "perfume"])
         self.max_pages = int(max_pages or cfg.get("max_pages") or 10)
 
     def search_url(self, query, page):
         return f"{self.base_url}/busca/?{urlencode({"q": query})}"
 
-    async def start(self, query, page):
+    async def start(self):
         for q in self.queries:
             yield scrapy.Request(self.search_url(q, 1), callback=self.parse,
                                  cb_kwargs={"query": q, "page": 1})
 
-    def parse(self, response):
+    def parse(self, response, query=None, page=None):
         # Each search result card carries this attribute in the raw HTML
         for product in response.css('article.showcase-item.carousel-slide'):
             yield {

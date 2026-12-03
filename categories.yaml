@@ -21,6 +21,7 @@ stores:
     max_pages: 5
     queries:
       - notebook
+      - perfume
 
   aliexpress:
     enabled: true
@@ -30,6 +31,7 @@ stores:
     max_pages: 5
     queries:
       - notebook
+      - perfume
 
   mglu:
     enabled: true
@@ -38,8 +40,28 @@ stores:
     interval_hours: 4
     max_pages: 5
     queries:
-      -notebook
+      - notebook
   
+  boticario:
+    enabled: true
+    project: boticario_scraper
+    spider: boticario_products
+    interval_hours: 6
+    max_pages: 1
+    queries:
+      - protetor solar
+      - perfume
+  
+  olx:
+    enabled: true
+    project: olx_scraper
+    spider: olx_products
+    interval_hours: 4
+    max_pages: 10
+    queries:
+      - protetor solar
+      - notebook
+      - perfume
+
   # Not converted yet (still on ScrapeOps), so disabled for now
-  boticario:  {enabled: false, project: boticario_scraper,  spider: boticario_products,  interval_hours: 6}
   shopee:     {enabled: false, project: shopee_scrapper,    spider: shopee_products,     interval_hours: 6}
