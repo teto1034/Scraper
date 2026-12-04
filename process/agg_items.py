@@ -56,10 +56,10 @@ def train_model(dfs: list[pd.DataFrame], necessary) -> pd.DataFrame:
     sim_matrix[spec_conflict] = 0
 
     # Only match items across different stores
-    # sources = master_df["source"].to_numpy()
-    # same_store = sources[:, None] == sources[None, :]
-    # np.fill_diagonal(same_store, False)
-    # sim_matrix[same_store] = 0
+    sources = master_df["source"].to_numpy()
+    same_store = sources[:, None] == sources[None, :]
+    np.fill_diagonal(same_store, False)
+    sim_matrix[same_store] = 0
 
     # Complete linkage: every pair in a group must be >= threshold (no chaining)
     threshold = 0.85

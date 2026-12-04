@@ -11,7 +11,7 @@ stores:
     max_pages: 10
     queries:
       - protetor solar
-      - vitamina c
+      - serum
 
   amazon:
     enabled: true
@@ -51,6 +51,7 @@ stores:
     queries:
       - protetor solar
       - perfume
+      - serum
   
   olx:
     enabled: true
