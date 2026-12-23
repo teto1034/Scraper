@@ -21,7 +21,7 @@ def greatest_discount(df: pd.DataFrame) -> pd.DataFrame:
     '''Adds columns with each products' discount and
     finds discounts larger than 50%'''
     df["discount"] = (df["median"] - df["price"]) / df["median"]
-    largest_discounts = df.loc[df["discount"] > 0.2, :]
+    largest_discounts = df.loc[df["discount"] > 0.4, :]
     return largest_discounts.reset_index()
 
 def find_discounts() -> pd.DataFrame:

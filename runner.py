@@ -79,6 +79,12 @@ def run_discount_detection():
     except Exception as exc:  # noqa: BLE001
         log.warning("find_discounts failed: %s", exc)
 
+def send_message():
+    '''Sends message with discounts'''
+    try:
+        subprocess.run([sys.executable, "send_message.py"], cwd=ROOT / "process", timeout=45)
+    except Exception as exc:
+        log.warning("send_message failed: ", exc)
 
 def loop(once=False):
     state = load_state()
@@ -101,6 +107,7 @@ def loop(once=False):
 
         if ran_any:
             run_discount_detection()
+            send_message()
         if once:
             return
 

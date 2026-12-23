@@ -18,9 +18,9 @@ stores:
     project: amazon_scraper
     spider: amazon_products
     interval_hours: 4
-    max_pages: 5
+    max_pages: 15
     queries:
-      - notebook
+      - tenis
       - perfume
 
   aliexpress:
@@ -28,10 +28,11 @@ stores:
     project: aliexpress_scraper
     spider: aliexpress_products
     interval_hours: 6
-    max_pages: 5
+    max_pages: 20
     queries:
       - notebook
       - perfume
+      - tenis
 
   mglu:
     enabled: true
@@ -58,11 +59,12 @@ stores:
     project: olx_scraper
     spider: olx_products
     interval_hours: 4
-    max_pages: 10
+    max_pages: 25
     queries:
       - protetor solar
       - notebook
       - perfume
+      - tenis
 
   # Not converted yet (still on ScrapeOps), so disabled for now
   shopee:     {enabled: false, project: shopee_scrapper,    spider: shopee_products,     interval_hours: 6}
