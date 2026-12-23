@@ -319,7 +319,7 @@ The first run downloads the sentence-transformer model
 - [ ] Category URLs in `categories.yaml`, not only search terms
 - [ ] Check flagged deals against Mercado Livre prices before reporting them
 - [ ] Capture retail/list price alongside selling price
-- [ ] Telegram bot notifications (deals, and blocked or failing stores)
+- [x] Telegram bot notifications (deals, and blocked or failing stores)
 - [ ] Automatic purchasing with safety limits
 
 ## Automatic purchasing: safety notes
